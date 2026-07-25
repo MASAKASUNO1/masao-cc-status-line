@@ -184,9 +184,11 @@ function renderSimple(d) {
   const L1 = [];
   const L2 = [];
 
-  // Model
+  // Model — バージョン込み ("Fable 5" → "Fable5")。色/絵文字は系列名で引く
   const raw = d.model?.display_name || d.model?.id || "";
-  const name = raw.replace(/^Claude\s*/i, "").replace(/\s*\(.*\)/, "").split(/\s+/)[0];
+  const words = raw.replace(/^Claude\s*/i, "").replace(/\s*\(.*\)/, "").trim().split(/\s+/).filter(Boolean);
+  const name = words[0] || "";
+  const label = words.join("");
   const mc = { Opus: "\x1b[38;2;190;150;170m", Sonnet: "\x1b[38;2;190;170;130m", Haiku: "\x1b[38;2;130;190;160m" };
   const me = { Opus: "🔮", Sonnet: "✨", Haiku: "🍃" };
   let effortTag = "";
@@ -197,7 +199,7 @@ function renderSimple(d) {
       effortTag = `/${m[st.effortLevel] || st.effortLevel}`;
     }
   } catch {}
-  if (name) L1.push(`${mc[name] || TXT}${me[name] || "●"} ${BOLD}${name}${RST}${BG}${mc[name] || TXT}${effortTag}`);
+  if (name) L1.push(`${mc[name] || TXT}${me[name] || "●"} ${BOLD}${label}${RST}${BG}${mc[name] || TXT}${effortTag}`);
 
   // Dir + Branch
   const cwd = d.workspace?.current_dir || d.cwd || "";
@@ -331,9 +333,11 @@ process.stdin.on("end", () => {
     const L1 = [];
     const L2 = [];
 
-    // Model
+    // Model — バージョン込み ("Fable 5" → "Fable5")。スタイルは系列名で引く
     const raw = d.model?.display_name || d.model?.id || "";
-    const name = raw.replace(/^Claude\s*/i, "").replace(/\s*\(.*\)/, "").split(/\s+/)[0];
+    const words = raw.replace(/^Claude\s*/i, "").replace(/\s*\(.*\)/, "").trim().split(/\s+/).filter(Boolean);
+    const name = words[0] || "";
+    const label = words.join("");
     const styles = {
       Opus:   { e: "🔮", bg: "80;20;40",  fg: "255;140;180" },
       Sonnet: { e: "✨", bg: "70;30;10",  fg: "255;170;80" },
@@ -349,7 +353,7 @@ process.stdin.on("end", () => {
         effortTag = `/${m[e] || e}`;
       }
     } catch {}
-    if (name) L1.push(staticBadge(ms.e + " ", name + effortTag, ms.bg, ms.fg));
+    if (name) L1.push(staticBadge(ms.e + " ", label + effortTag, ms.bg, ms.fg));
 
     // Dir + Branch
     const cwd = d.workspace?.current_dir || d.cwd || "";
