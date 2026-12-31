@@ -147,10 +147,13 @@ function agentCodexUsage() {
 }
 
 // codex のセッション(5h)/週(7d)使用率を取得。agent の値を優先し、無いか
-// 古ければ codexbar のキャッシュを使う。
+// 古ければ codexbar のキャッシュを使う (codexbar を起動するのもこの時だけ)。
 // codexbar 呼び出しは遅い(~0.5s)ため、キャッシュを即読みしつつ
 // 古ければバックグラウンドで更新する。
 function codexUsage() {
+  const agent = agentCodexUsage();
+  if (agent) return agent;
+
   const dir = `${homedir()}/.cache`;
   const cacheFile = `${dir}/cc-statusline-codex.json`;
   const TTL = 60_000; // 60秒
@@ -185,7 +188,7 @@ function codexUsage() {
       child.unref();
     } catch {}
   }
-  return agentCodexUsage() ?? data;
+  return data;
 }
 
 // macker agent (:4477) のキャッシュ済み /v1/usage から Claude のモデル別 weekly

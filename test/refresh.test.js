@@ -46,3 +46,26 @@ test("取得の完了を待たずに描画する", async (t) => {
   await s.render("slave");
   assert.ok(Date.now() - start < 2500);
 });
+
+test("agent の Codex の値が使える間は codexbar を起動しない", async (t) => {
+  const s = sandbox(t);
+  const agent = (agoMs) => ({
+    providers: [{
+      provider: "codex",
+      secondary: { used_percent: 12, observed_at: new Date(Date.now() - agoMs).toISOString() },
+    }],
+  });
+  const file = ".cache/cc-statusline-fable.json";
+
+  s.write(file, agent(0));
+  assert.match(await s.render("slave"), /cdx —\/12%/);
+  await settle();
+  assert.equal(s.launches("codexbar"), 0);
+
+  // 値が古くなって予備に回る時は起動する (60 秒の制限つき)
+  s.write(file, agent(3 * 3600_000));
+  await s.render("slave");
+  await s.render("slave");
+  await settle();
+  assert.equal(s.launches("codexbar"), 1);
+});
