@@ -60,7 +60,7 @@ Since `codexbar` is slow (~0.5s+), results are cached at `~/.cache/cc-statusline
 - **Color gradient** — green → yellow → red based on usage
   - ctx: green ≤50%, yellow ≤85%, red >85%
   - 5h/7d: green ≤50%, red >50%
-- **Model badge** — per-model emoji & color (🔮 Opus / ✨ Sonnet / 🍃 Haiku) with effort level
+- **Model badge** — per-model emoji & color (🔮 Opus / ✨ Sonnet / 🍃 Haiku) with effort level (the session's `effort.level`, falling back to `effortLevel` in `settings.json`)
 - **Git branch** — `dir → branch` display
 - **Session cost** — running total in USD
 - **Line diff** (default) — `↑added/↓removed` with k-notation for large numbers
@@ -115,6 +115,7 @@ stdin (JSON) → masao-cc-status-line [theme] → stdout (ANSI)
 | Field | Description |
 |---|---|
 | `model.display_name` | Model name (Opus/Sonnet/Haiku) |
+| `effort.level` | Effort level (`low`=l, `medium`=m, `high`=h, `xhigh`=xh, `max`=mx) |
 | `workspace.current_dir` | Working directory |
 | `cost.total_cost_usd` | Session cost |
 | `cost.total_lines_added` | Lines added |

@@ -81,6 +81,20 @@ function gitBranch(cwd) {
 
 function fmt(n) { return n >= 1000 ? (n / 1000).toFixed(1) + "k" : String(n); }
 
+// モデル名に添える強さ。セッションの実際の値 (effort.level) を優先し、
+// 無い時 (非対応モデル / 古い Claude Code) だけ settings.json を見る。
+function effortTag(d) {
+  let level = d.effort?.level;
+  if (!level) {
+    try {
+      level = JSON.parse(readFileSync(`${homedir()}/.claude/settings.json`, "utf8")).effortLevel;
+    } catch {}
+  }
+  if (!level) return "";
+  const short = { low: "l", medium: "m", high: "h", xhigh: "xh", max: "mx" };
+  return `/${short[level] || level}`;
+}
+
 // codexbar から codex のセッション(5h)/週(7d)使用率を取得。
 // codexbar 呼び出しは遅い(~0.5s)ため、キャッシュを即読みしつつ
 // 古ければバックグラウンドで更新する。
@@ -191,15 +205,7 @@ function renderSimple(d) {
   const label = words.join("");
   const mc = { Opus: "\x1b[38;2;190;150;170m", Sonnet: "\x1b[38;2;190;170;130m", Haiku: "\x1b[38;2;130;190;160m" };
   const me = { Opus: "🔮", Sonnet: "✨", Haiku: "🍃" };
-  let effortTag = "";
-  try {
-    const st = JSON.parse(readFileSync(`${homedir()}/.claude/settings.json`, "utf8"));
-    if (st.effortLevel) {
-      const m = { low: "l", medium: "m", high: "h", max: "mx" };
-      effortTag = `/${m[st.effortLevel] || st.effortLevel}`;
-    }
-  } catch {}
-  if (name) L1.push(`${mc[name] || TXT}${me[name] || "●"} ${BOLD}${label}${RST}${BG}${mc[name] || TXT}${effortTag}`);
+  if (name) L1.push(`${mc[name] || TXT}${me[name] || "●"} ${BOLD}${label}${RST}${BG}${mc[name] || TXT}${effortTag(d)}`);
 
   // Dir + Branch
   const cwd = d.workspace?.current_dir || d.cwd || "";
@@ -342,16 +348,7 @@ process.stdin.on("end", () => {
       Haiku:  { e: "🍃", bg: "15;50;40",  fg: "120;230;180" },
     };
     const ms = styles[name] || { e: "●", bg: "50;50;50", fg: "200;200;200" };
-    let effortTag = "";
-    try {
-      const st = JSON.parse(readFileSync(`${homedir()}/.claude/settings.json`, "utf8"));
-      const e = st.effortLevel;
-      if (e) {
-        const m = { low: "l", medium: "m", high: "h", max: "mx" };
-        effortTag = `/${m[e] || e}`;
-      }
-    } catch {}
-    if (name) L1.push(staticBadge(ms.e + " ", label + effortTag, ms.bg, ms.fg));
+    if (name) L1.push(staticBadge(ms.e + " ", label + effortTag(d), ms.bg, ms.fg));
 
     // Dir + Branch
     const cwd = d.workspace?.current_dir || d.cwd || "";
