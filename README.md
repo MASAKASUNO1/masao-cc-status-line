@@ -30,7 +30,7 @@ The `simple` themes use a uniform dark background with muted colors (teal/amber/
 
 ### `slave` — Codex usage + account emails (2 lines)
 
-Based on `simple-2`, but shows your Claude & Codex accounts alongside Codex usage from [`codexbar`](https://github.com/):
+Based on `simple-2`, but shows your Claude & Codex accounts alongside Codex usage (from the macker agent, or [`codexbar`](https://github.com/) as a fallback):
 
 ```
 🔮 Opus/h │ myproject → main · develop
@@ -41,19 +41,27 @@ Differences from `simple-2`:
 
 - **`ctx` moves to line 2** (first segment), making room on line 1.
 - **Claude email prefix** (`@` 前) is shown after the git branch on line 1, sourced from `~/.claude.json` → `oauthAccount.emailAddress`.
-- **`cdx <session%>/<week%>`** replaces the `$ cost │ duration` segment, followed by the **Codex email prefix**. Sourced from `codexbar usage --provider codex`:
+- **`cdx <session%>/<week%>`** replaces the `$ cost │ duration` segment, followed by the **Codex email prefix**. It is preceded by the Claude model-specific weekly limit as **remaining** % (`—` if unavailable).
 
-| Part | codexbar field |
-|---|---|
-| session (left) | `usage.primary.usedPercent` (5h window) |
-| week (right) | `usage.secondary.usedPercent` (7d / 10080-min window) |
-| email | `usage.accountEmail` |
+`cdx` uses the first of these sources that has a current value:
 
-Since `codexbar` is slow (~0.5s+), results are cached at `~/.cache/cc-statusline-codex.json` (60s TTL). The status line reads the cache instantly (~0.05s) and refreshes it in a detached background process when stale. The first render shows `cdx —` until the cache is populated. Requires the `codexbar` binary on `PATH` (`/opt/homebrew/bin` and `/usr/local/bin` are auto-appended); if it's missing it stays `cdx —` without erroring.
+| Part | 1. macker agent (`provider: "codex"`) | 2. `codexbar usage --provider codex` |
+|---|---|---|
+| session (left, 5h window) | `primary.used_percent` | `usage.primary.usedPercent` |
+| week (right, 7d window) | `secondary.used_percent` | `usage.secondary.usedPercent` |
+| email | `account` | `usage.accountEmail` |
+
+Old values are never shown as current:
+
+- The agent response (cached at `~/.cache/cc-statusline-fable.json`) is ignored once the file is more than 30 minutes old, and each window once its `observed_at` is more than 2 hours old.
+- The `codexbar` cache (`~/.cache/cc-statusline-codex.json`) is ignored once the file is more than 30 minutes old.
+- A window that is missing shows as `—` (e.g. `cdx —/12%`). If neither source has a current value, it shows `cdx —`.
+
+Both caches are read instantly and refreshed by a detached background process once they are more than 60s old, so rendering never waits. The `codexbar` fallback requires the `codexbar` binary on `PATH` (`/opt/homebrew/bin` and `/usr/local/bin` are auto-appended); if it's missing, nothing errors.
 
 ## Features
 
-- **4 themes** — `default` (rich badges), `simple-2` (2-line flat), `simple-1` (1-line flat), `slave` (simple-2 + Codex usage & account emails via `codexbar`)
+- **4 themes** — `default` (rich badges), `simple-2` (2-line flat), `simple-1` (1-line flat), `slave` (simple-2 + Codex usage & account emails)
 - **TrueColor badge UI** (default) — label + value with 2-tone background colors
 - **Context bar** (default) — visual progress indicator with centered percentage & token count
 - **Rate limits** — 5-hour / 7-day usage with remaining time until reset

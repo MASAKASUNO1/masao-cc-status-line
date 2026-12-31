@@ -95,7 +95,32 @@ function effortTag(d) {
   return `/${short[level] || level}`;
 }
 
-// codexbar から codex のセッション(5h)/週(7d)使用率を取得。
+const MAX_CACHE_AGE = 30 * 60_000; // これより更新が古いキャッシュは使わない
+const MAX_OBSERVED_AGE = 2 * 3600_000; // これより前の観測値は使わない
+
+// agent の 1 枠分の使用率。無い/古い時は null。observed_at が無い/不正なら
+// 旧 agent 互換で有効扱い (NaN 比較は false に落ちる)。
+function agentPercent(w) {
+  if (!Number.isFinite(w?.used_percent)) return null;
+  if (Date.now() - Date.parse(w.observed_at) > MAX_OBSERVED_AGE) return null;
+  return Math.round(w.used_percent);
+}
+
+// agent のキャッシュにある Codex の使用率。使える枠が 1 つも無ければ null。
+function agentCodexUsage() {
+  try {
+    const file = `${homedir()}/.cache/cc-statusline-fable.json`;
+    if (Date.now() - statSync(file).mtimeMs > MAX_CACHE_AGE) return null;
+    const c = JSON.parse(readFileSync(file, "utf8")).providers.find((p) => p.provider === "codex");
+    const session = agentPercent(c?.primary);
+    const week = agentPercent(c?.secondary);
+    if (session == null && week == null) return null;
+    return { session, week, email: c.account || "" };
+  } catch { return null; }
+}
+
+// codex のセッション(5h)/週(7d)使用率を取得。agent の値を優先し、無いか
+// 古ければ codexbar のキャッシュを使う。
 // codexbar 呼び出しは遅い(~0.5s)ため、キャッシュを即読みしつつ
 // 古ければバックグラウンドで更新する。
 function codexUsage() {
@@ -106,15 +131,21 @@ function codexUsage() {
   let data = null, stale = true;
   try {
     const arr = JSON.parse(readFileSync(cacheFile, "utf8"));
+    const age = Date.now() - statSync(cacheFile).mtimeMs;
+    stale = age > TTL;
     const u = arr?.[0]?.usage;
-    if (u) {
-      data = {
-        session: Math.round(u.primary?.usedPercent ?? 0),
-        week: Math.round(u.secondary?.usedPercent ?? 0),
-        email: u.accountEmail || u.identity?.accountEmail || arr?.[0]?.openaiDashboard?.signedInEmail || "",
-      };
+    if (u && age <= MAX_CACHE_AGE) {
+      const percent = (v) => (Number.isFinite(v) ? Math.round(v) : null);
+      const session = percent(u.primary?.usedPercent);
+      const week = percent(u.secondary?.usedPercent);
+      if (session != null || week != null) {
+        data = {
+          session,
+          week,
+          email: u.accountEmail || u.identity?.accountEmail || arr?.[0]?.openaiDashboard?.signedInEmail || "",
+        };
+      }
     }
-    stale = Date.now() - statSync(cacheFile).mtimeMs > TTL;
   } catch { stale = true; }
 
   if (stale) {
@@ -126,7 +157,7 @@ function codexUsage() {
       child.unref();
     } catch {}
   }
-  return data;
+  return agentCodexUsage() ?? data;
 }
 
 // macker agent (:4477) のキャッシュ済み /v1/usage から Claude のモデル別 weekly
@@ -150,12 +181,12 @@ function fableWeekly() {
     // のでキャッシュ mtime では検出不能)。observed_at が古すぎる値は隠す —
     // weekly は動きが遅いので 2h までは現在値扱い。observed_at 不在/不正は
     // 旧 agent 互換で表示継続 (NaN 比較は false に落ちる)。
-    if (pct != null && Date.now() - Date.parse(t.observed_at) > 2 * 3600_000) pct = null;
+    if (pct != null && Date.now() - Date.parse(t.observed_at) > MAX_OBSERVED_AGE) pct = null;
     const age = Date.now() - statSync(cacheFile).mtimeMs;
     stale = age > TTL;
     // 隣の 5h/7d は stdin 由来で常に新鮮 — agent が死んで更新が止まった古い
     // 値をあたかも現在値のように並べない (30分で — 表記に落とす)
-    if (age > 30 * 60_000) pct = null;
+    if (age > MAX_CACHE_AGE) pct = null;
   } catch { stale = true; }
 
   if (stale) {
@@ -250,9 +281,8 @@ function renderSimple(d) {
     // Codex 使用率 (session 5h / week 7d)。コスト・継続時間の代わり。
     const cdx = codexUsage();
     if (cdx) {
-      let seg =
-        `${RST}${BG}${DIM}cdx ${simpleStatusColor(cdx.session)}${BOLD}${cdx.session}%` +
-        `${RST}${BG}${DIM}/${simpleStatusColor(cdx.week)}${BOLD}${cdx.week}%`;
+      const part = (p) => (p == null ? `${DIM}—` : `${simpleStatusColor(p)}${BOLD}${p}%`);
+      let seg = `${RST}${BG}${DIM}cdx ${part(cdx.session)}${RST}${BG}${DIM}/${part(cdx.week)}`;
       const cep = (cdx.email || "").split("@")[0];
       if (cep) seg += ` ${YEL}${cep}`;
       L2.push(seg);
