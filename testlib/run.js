@@ -39,7 +39,7 @@ export function sandbox(t, { codexbar = "exit 1", curl = "exit 1" } = {}) {
       catch { return 0; }
     },
     tmpFiles: () => readdirSync(cache).filter((f) => f.endsWith(".tmp")),
-    render(theme, input = {}) {
+    render(theme, input = {}, { raw = false } = {}) {
       return new Promise((resolve, reject) => {
         const child = spawn(process.execPath, [CLI, theme], {
           env: { HOME: home, PATH: `${bin}:/usr/bin:/bin` },
@@ -49,7 +49,7 @@ export function sandbox(t, { codexbar = "exit 1", curl = "exit 1" } = {}) {
         child.on("error", reject);
         child.on("close", (code) => {
           if (code !== 0) return reject(new Error(`exit ${code}`));
-          resolve(out.replace(/\x1b\[[0-9;]*m/g, ""));
+          resolve(raw ? out : out.replace(/\x1b\[[0-9;]*m/g, ""));
         });
         child.stdin.end(typeof input === "string" ? input : JSON.stringify(input));
       });

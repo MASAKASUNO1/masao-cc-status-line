@@ -289,7 +289,7 @@ function renderSimple(d) {
 
   // 5h / 7d — 枠は片方だけ無いことがある。無い枠は 0% ではなく — にする
   for (const [tag, limit] of [["5h", d.rate_limits?.five_hour], ["7d", d.rate_limits?.seven_day]]) {
-    if (limit?.used_percentage == null) {
+    if (!Number.isFinite(limit?.used_percentage)) {
       L2.push(`${RST}${BG}${DIM}${tag} —`);
       continue;
     }
@@ -443,8 +443,9 @@ process.stdin.on("end", () => {
     // 5h
     const five = d.rate_limits?.five_hour;
     {
-      const p = Math.round(five?.used_percentage ?? 0);
-      let v = five?.used_percentage != null ? `${p}%` : "-";
+      const known = Number.isFinite(five?.used_percentage);
+      const p = known ? Math.round(five.used_percentage) : 0;
+      let v = known ? `${p}%` : "-";
       if (five?.resets_at) v += `(${timeUntil(five.resets_at)})`;
       L2.push(badge(p, "5h", v));
     }
@@ -452,8 +453,9 @@ process.stdin.on("end", () => {
     // 7d
     const seven = d.rate_limits?.seven_day;
     {
-      const p = Math.round(seven?.used_percentage ?? 0);
-      let v = seven?.used_percentage != null ? `${p}%` : "-";
+      const known = Number.isFinite(seven?.used_percentage);
+      const p = known ? Math.round(seven.used_percentage) : 0;
+      let v = known ? `${p}%` : "-";
       if (seven?.resets_at) v += `(${timeUntil(seven.resets_at)})`;
       L2.push(badge(p, "7d", v));
     }

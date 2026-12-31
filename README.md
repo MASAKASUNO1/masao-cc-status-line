@@ -64,7 +64,7 @@ Caches are read instantly and refreshed by a detached background process once th
 - **4 themes** — `default` (rich badges), `simple-2` (2-line flat), `simple-1` (1-line flat), `slave` (simple-2 + Codex usage & account emails)
 - **TrueColor badge UI** (default) — label + value with 2-tone background colors
 - **Context bar** (default) — visual progress indicator with centered percentage & token count
-- **Rate limits** — 5-hour / 7-day usage with remaining time until reset
+- **Rate limits** — 5-hour / 7-day usage with remaining time until reset (a window that is missing or not a number shows as `—`, or `-` in `default`)
 - **Color gradient** — green → yellow → red based on usage
   - ctx: green ≤50%, yellow ≤85%, red >85%
   - 5h/7d: green ≤50%, red >50%
