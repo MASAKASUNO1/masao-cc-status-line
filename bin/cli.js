@@ -220,19 +220,17 @@ function renderSimple(d) {
   if (THEME === "slave") L2.push(`${RST}${BG}${DIM}${ctxSeg}`);
   else L1.push(`${DIM}${ctxSeg}`);
 
-  // 5h
-  const five = d.rate_limits?.five_hour;
-  const p5 = Math.round(five?.used_percentage ?? 0);
-  let v5 = `${p5}%`;
-  if (five?.resets_at) v5 += `${RST}${BG}${DIM}(${timeUntil(five.resets_at)})`;
-  L2.push(`${RST}${BG}${DIM}5h ${simpleStatusColor(p5)}${BOLD}${v5}`);
-
-  // 7d
-  const seven = d.rate_limits?.seven_day;
-  const p7 = Math.round(seven?.used_percentage ?? 0);
-  let v7 = `${p7}%`;
-  if (seven?.resets_at) v7 += `${RST}${BG}${DIM}(${timeUntil(seven.resets_at)})`;
-  L2.push(`${RST}${BG}${DIM}7d ${simpleStatusColor(p7)}${BOLD}${v7}`);
+  // 5h / 7d — 枠は片方だけ無いことがある。無い枠は 0% ではなく — にする
+  for (const [tag, limit] of [["5h", d.rate_limits?.five_hour], ["7d", d.rate_limits?.seven_day]]) {
+    if (limit?.used_percentage == null) {
+      L2.push(`${RST}${BG}${DIM}${tag} —`);
+      continue;
+    }
+    const p = Math.round(limit.used_percentage);
+    let v = `${p}%`;
+    if (limit.resets_at) v += `${RST}${BG}${DIM}(${timeUntil(limit.resets_at)})`;
+    L2.push(`${RST}${BG}${DIM}${tag} ${simpleStatusColor(p)}${BOLD}${v}`);
+  }
 
   if (THEME === "slave") {
     // Fable weekly の残量% (Claude モデル別 7d 上限) — cdx の前に素の数字だけ
