@@ -81,6 +81,33 @@ function gitBranch(cwd) {
 
 function fmt(n) { return n >= 1000 ? (n / 1000).toFixed(1) + "k" : String(n); }
 
+// 取得を起動してよいかを決める。成否に関係なく、前の起動から 60 秒は false。
+// 並行セッションが同時に起動しないよう、排他作成 (wx) のロックの中で判定する。
+function claimRefresh(cacheFile) {
+  const stamp = `${cacheFile}.attempt`; // mtime = 前に起動した時刻
+  const lock = `${cacheFile}.lock`;
+  const recent = (file) => {
+    try { return Math.abs(Date.now() - statSync(file).mtimeMs) < 60_000; } catch { return false; }
+  };
+  try {
+    if (recent(stamp)) return false;
+    mkdirSync(`${homedir()}/.cache`, { recursive: true });
+    try {
+      writeFileSync(lock, "", { flag: "wx" });
+    } catch {
+      if (!recent(lock)) unlinkSync(lock); // 異常終了で残ったロックは次の描画のために消す
+      return false;
+    }
+    try {
+      if (recent(stamp)) return false;
+      writeFileSync(stamp, "");
+      return true;
+    } finally {
+      unlinkSync(lock);
+    }
+  } catch { return false; }
+}
+
 // モデル名に添える強さ。セッションの実際の値 (effort.level) を優先し、
 // 無い時 (非対応モデル / 古い Claude Code) だけ settings.json を見る。
 function effortTag(d) {
@@ -148,12 +175,13 @@ function codexUsage() {
     }
   } catch { stale = true; }
 
-  if (stale) {
+  if (stale && claimRefresh(cacheFile)) {
     try {
-      mkdirSync(dir, { recursive: true });
+      const tmp = `${cacheFile}.${process.pid}.tmp`; // pid 付き tmp: 並行セッションの衝突回避
       const child = spawn("sh", ["-c",
-        `PATH="$PATH:/opt/homebrew/bin:/usr/local/bin" codexbar usage --provider codex --source cli --json > "${cacheFile}.tmp" 2>/dev/null && mv "${cacheFile}.tmp" "${cacheFile}"`,
+        `PATH="$PATH:/opt/homebrew/bin:/usr/local/bin" codexbar usage --provider codex --source cli --json > "${tmp}" 2>/dev/null && mv "${tmp}" "${cacheFile}" || rm -f "${tmp}"`,
       ], { detached: true, stdio: "ignore" });
+      child.on("error", () => {});
       child.unref();
     } catch {}
   }
@@ -189,9 +217,8 @@ function fableWeekly() {
     if (age > MAX_CACHE_AGE) pct = null;
   } catch { stale = true; }
 
-  if (stale) {
+  if (stale && claimRefresh(cacheFile)) {
     try {
-      mkdirSync(dir, { recursive: true });
       const tmp = `${cacheFile}.${process.pid}.tmp`; // pid 付き tmp: 並行セッションの衝突回避
       const child = spawn("sh", ["-c",
         `curl -sf -m 5 -H "Authorization: Bearer $(cat "$HOME/.local/state/macker/agent.token")" http://127.0.0.1:4477/v1/usage > "${tmp}" 2>/dev/null && mv "${tmp}" "${cacheFile}" || rm -f "${tmp}"`,

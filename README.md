@@ -57,7 +57,7 @@ Old values are never shown as current:
 - The `codexbar` cache (`~/.cache/cc-statusline-codex.json`) is ignored once the file is more than 30 minutes old.
 - A window that is missing shows as `—` (e.g. `cdx —/12%`). If neither source has a current value, it shows `cdx —`.
 
-Both caches are read instantly and refreshed by a detached background process once they are more than 60s old, so rendering never waits. The `codexbar` fallback requires the `codexbar` binary on `PATH` (`/opt/homebrew/bin` and `/usr/local/bin` are auto-appended); if it's missing, nothing errors.
+Both caches are read instantly and refreshed by a detached background process once they are more than 60s old, so rendering never waits. A refresh is started at most once per 60s across all sessions, whether it succeeds or fails. The `codexbar` fallback requires the `codexbar` binary on `PATH` (`/opt/homebrew/bin` and `/usr/local/bin` are auto-appended); if it's missing, nothing errors.
 
 ## Features
 
